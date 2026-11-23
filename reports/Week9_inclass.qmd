@@ -1,0 +1,108 @@
+---
+title: "Week 9 In-class Assignment"
+subtitle: "Simulation Study"
+author: "Khawlah Alshammari"
+format: pdf
+excute:
+ warning: false
+ messege: false
+---
+
+## Set Simulation Parameters
+
+```{r}
+n <- 500
+B <- 1000
+sig.lev <- 0.05
+pz <- 0.2
+alpha0 <- 0
+beta0 <- -3
+beta1 <- 0
+beta2 <- 2
+
+set.seed(2025)
+```
+
+
+
+## The Data Frame to Store Results
+
+```{r}
+results <- data.frame(
+    alpha1 = c(0,1,2),
+    Adjusted = NA_real_,
+    Unadjusted = NA_real_
+)
+```
+
+
+
+## Simulate using a Loop
+
+```{r}
+#| echo: true
+for (a in c(0,1,2)) {
+    alpha1 <- a
+    p_adj <- rep(NA_real_, B)
+    p_unadj <- rep(NA_real_, B)
+
+    for (i in 1:B) {
+        z <- rbinom(n, size =1, prob = pz)
+        px <- exp(alpha0+alpha1*z) /
+            (1+exp(alpha0+alpha1*z))
+        x <- rbinom(n, size = 1, prob = px)
+        py <- exp(beta0 + beta1*x + beta2*z) /
+            (1 + exp(beta0 + beta1*x + beta2*z))
+        y <- rbinom(n, size = 1, prob = py)
+
+        dat <- data.frame(
+            lung = y, coffee = x, smoke = z
+        )
+
+        unadj.model <- glm(
+            lung ~ coffee, 
+            data = dat, 
+            family = "binomial"
+        )
+
+        unadj.coef <- summary(unadj.model)$coef
+
+        adj.model <- glm(
+            lung ~ coffee + smoke,
+            data = dat, 
+            family = "binomial"
+        )
+
+        adj.coef <- summary(adj.model)$coef
+
+        p_unadj[i] <- unadj.coef["coffee", "Pr(>|z|)"]
+        p_adj[i] <- adj.coef["coffee", "Pr(>|z|)"]
+    }
+
+    results$Adjusted[results$alpha1 == a] <- mean(p_adj< sig.lev, na.rm = TRUE)
+    results$Unadjusted[results$alpha1 == a] <- mean(p_unadj< sig.lev, na.rm = TRUE)
+
+}
+```
+
+
+## Results
+
+```{r}
+#| echo: false
+
+knitr::kable(
+    results,
+    col.names = c(
+        "Alpha 1",
+        "Adjusted",
+        "Unadjusted"
+    ),
+    digits = 3,
+    align = "ccc"
+)
+```
+
+
+**Interpretation:** 
+The simulation results show that the adjusted logistic regression model maintains a Type 1 error rate close to the significance level 0.05 across all three scenarios (0.041, 0.049, 0.045). When Alpha1 = 0, the unadjusted model also maintains an appropriate Type 1 error rate (0.046), as no confounding is present. However, as Alpha1 increases to 1 and 2, Type 1 error rate for the unadjusted model increases to 0.240 and 0.568, respectively. This indicates that stronger confounding leads to an increased probability of incorrectly rejecting the true null hypothesis when smoking is not included in the model. 
