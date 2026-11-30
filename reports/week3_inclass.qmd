@@ -128,26 +128,22 @@ conflict <- read.csv("./data/raw/conflict.csv", header = TRUE)
 2- Creating the binary armed conflict vatiable.
 
 ```{r}
-# Step 1: Sum deaths for each conflict within each country and year
-conflict_year <- conflict |>
-  group_by(iso, year, conflict_id) |>
-  summarise(
-    total_deaths = sum(best),
-    .groups = "drop"
-  )
-
-# Step 2: Create the binary conflict indicator for each country-year
-conflict_clean <- conflict_year |>
-  mutate(
-    armed_conflict = if_else(total_deaths >= 25, 1L, 0L)
-  ) |>
+# Step 1: Sum deaths across all conflicts within each country and year
+conflict_clean <- conflict |>
   group_by(iso, year) |>
   summarise(
-    armed_conflict = as.integer(any(armed_conflict == 1L)),
+    total_deaths = sum(best, na.rm = TRUE),
     .groups = "drop"
   ) |>
-  # Step 3: Lag conflict by one year
-  mutate(year = year + 1L)
+
+  # Step 2: Create the binary armed conflict indicator
+  mutate(
+    armed_conflict = if_else(total_deaths >= 25, 1L, 0L),
+
+    # Step 3: Lag conflict by one year
+    year = year + 1L
+  ) |>
+  select(iso, year, armed_conflict)
 ```
 
 **Merging all data sets**
